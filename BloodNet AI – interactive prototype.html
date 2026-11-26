@@ -1,0 +1,160 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BloodNet AI – interactive prototype</title><link rel="icon" href="data:,">
+<style>
+:root{--bg:#f8fafc;--fg:#0f172a;--mut:#64748b;--card:#fff;--bd:#e2e8f0;--red:#dc2626;--crit:#7f1d1d;--yel:#d97706;--grn:#16a34a;--blue:#2563eb;--acc:#b91c1c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f172a;--fg:#f1f5f9;--mut:#94a3b8;--card:#1e293b;--bd:#334155;--red:#f87171;--crit:#fca5a5;--yel:#fbbf24;--grn:#4ade80;--blue:#60a5fa;--acc:#f87171;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f172a;--fg:#f1f5f9;--mut:#94a3b8;--card:#1e293b;--bd:#334155;--red:#f87171;--crit:#fca5a5;--yel:#fbbf24;--grn:#4ade80;--blue:#60a5fa;--acc:#f87171;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:14px 14px 40px}
+h1{margin:0;font-size:22px;color:var(--acc)}h2{font-size:15px;margin:0 0 10px}.mut{color:var(--mut)}.r{text-align:right}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+button,select,input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:6px 12px}
+button{cursor:pointer}button.on,button.pri{background:var(--acc);border-color:var(--acc);color:#fff}button.ok{background:var(--grn);border-color:var(--grn);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.two{display:grid;grid-template-columns:3fr 2fr;gap:14px}
+@media(max-width:720px){.two{grid-template-columns:1fr}}
+.kpi b{display:block;font-size:26px}.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mut);font-weight:600}
+.bd{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:600;color:#fff}.bd.grn{background:var(--grn)}.bd.yel{background:var(--yel)}.bd.red{background:var(--red)}.bd.crit{background:var(--crit);color:#fff}
+@media(prefers-color-scheme:dark){.bd{color:#0f172a}.bd.crit{color:#0f172a}}
+svg{width:100%;height:auto;display:block}.pt{cursor:pointer;stroke:var(--fg);stroke-width:1}.pt:hover{stroke-width:3}.lbl{font-size:10px;fill:var(--fg)}
+.bar{height:8px;border-radius:4px;background:var(--bd);overflow:hidden}.bar i{display:block;height:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.note{font-size:12px;color:var(--mut)}
+.login{max-width:420px;margin:40px auto}.login button{display:block;width:100%;margin:8px 0;text-align:left}
+.warn{color:var(--yel);font-weight:600}
+</style></head><body><main id="app"></main>
+<script>
+const today=new Date();today.setHours(0,0,0,0);
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x},fd=d=>d.toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+const G=["A+","A-","B+","B-","AB+","AB-","O+","O-"],GS=[.21,.03,.31,.03,.07,.02,.29,.04];
+const SH={whole_blood:35,rbc:42,platelets:5,plasma:365},CN={whole_blood:"Whole blood",rbc:"RBC",platelets:"Platelets",plasma:"Plasma"};
+const F=[["H01","RIMS",23.3897,85.3646,"h",60],["H02","Medica Superspecialty",23.36,85.388,"h",28],["H03","Paras HEC Hospital",23.315,85.277,"h",26],["H04","Orchid Medical Centre",23.365,85.338,"h",20],["H05","Sadar Hospital",23.364,85.325,"h",30],["H06","CCL Central Hospital",23.3715,85.3185,"h",14],["H07","Raj Hospital",23.369,85.327,"h",12],["H08","Ranchi Cancer Hospital",23.317,85.36,"h",18],["H09","Bhagwan Mahavir Hospital",23.348,85.315,"h",10],["H10","Kanke CHC",23.43,85.328,"h",5],
+["B01","RIMS Blood Bank",23.389,85.3652,"b",223*.35],["B02","Sadar Blood Bank",23.3637,85.3247,"b",223*.2],["B03","Red Cross Blood Bank",23.36,85.318,"b",223*.2],["B04","Paras HEC Blood Bank",23.3148,85.2775,"b",223*.13],["B05","Medica Blood Bank",23.3598,85.3877,"b",223*.12]].map(a=>({c:a[0],n:a[1],la:a[2],ln:a[3],t:a[4],d:a[5],cv:a[4]=="h"?3.3:8}));
+const fac=c=>F.find(f=>f.c==c),gi=g=>G.indexOf(g);
+function R(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd=R(7),stock={};
+F.forEach(f=>{stock[f.c]={};G.forEach((g,i)=>{const st=[.1,.35,.7,1,1.3,1.7][Math.floor(rnd()*6)];let rem=Math.round(f.d*GS[i]*f.cv*st);const b=[],ks=Object.keys(SH);while(rem>0){const n=Math.min(rem,1+Math.floor(rnd()*Math.max(1,rem/2))),k=ks[Math.floor(rnd()*4)];b.push({n,comp:k,left:1+Math.floor(rnd()*Math.min(SH[k],30))});rem-=n}stock[f.c][g]=b})});
+const S={u:null,tab:"dash",g:"O+",sel:null,hor:7,invf:null,log:[],tr:[{id:1,from:"B02",to:"H05",g:"B+",n:6,st:"pending",by:"System suggestion"}],nid:2,msg:""};
+const tot=(c,g)=>stock[c][g].reduce((a,b)=>a+b.n,0),days=(c,g)=>{const d=fac(c).d*GS[gi(g)];return tot(c,g)/d};
+const risk=d=>d<1?"Critical":d<2?"High":d<3?"Medium":"Low",cls=r=>({Critical:"red",High:"red",Medium:"yel",Low:"grn"})[r];
+const badge=r=>`<span class="bd ${r=="Critical"?"crit":cls(r)}">${r}</span>`;
+const shortDate=d=>d>=30?"> 30 days":fd(addD(today,Math.floor(d)));
+const near=(c,g)=>stock[c][g].filter(b=>b.left<=3).reduce((a,b)=>a+b.n,0);
+const allNear=c=>G.reduce((a,g)=>a+near(c,g),0),allTot=c=>G.reduce((a,g)=>a+tot(c,g),0);
+const km=(a,b)=>{const r=Math.PI/180,x=(b.ln-a.ln)*r*Math.cos((a.la+b.la)/2*r),y=(b.la-a.la)*r;return 6371*Math.sqrt(x*x+y*y)};
+const addLog=(c,t)=>S.log.unshift({t:new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"}),c,txt:t,by:S.u.name});
+const scope=()=>S.u.role=="admin"?F.filter(f=>f.t=="h").map(f=>f.c):[S.u.fid];
+const canApprove=t=>S.u.role=="admin"||(S.u.role=="bank"&&S.u.fid==t.from);
+
+function login(role,fid){S.u={role,fid,name:role=="admin"?"Admin":fac(fid).n};S.invf=fid||"H01";S.tab="dash";S.sel=null;render()}
+function go(t){S.tab=t;S.msg="";render()}
+function set(k,v){S[k]=v;render()}
+
+function render(){
+ if(!S.u){$("#app").innerHTML=loginView();return}
+ const tabs=[["dash","Dashboard"],["map","Map"],["inv","Inventory"],["fc","Forecast"],["tr","Transfers"]];
+ const pend=S.tr.filter(t=>t.st=="pending").length;
+ $("#app").innerHTML=`<div class="top"><h1>🩸 BloodNet AI</h1><div><span class="mut">${S.u.role=="admin"?"Admin":S.u.role=="hospital"?"Hospital":"Blood bank"} · ${S.u.name}</span> <button onclick="S.u=null;render()">Log out</button></div></div>
+ <nav>${tabs.map(t=>`<button class="${S.tab==t[0]?"on":""}" onclick="go('${t[0]}')">${t[1]}${t[0]=="tr"&&pend?` (${pend})`:""}</button>`).join("")}</nav>
+ ${({dash:dash,map:mapV,inv:inv,fc:fc,tr:trV})[S.tab]()}
+ <p class="note">Interactive prototype with simulated data in your browser. It is not connected to the real backend or database yet. Nothing here is real patient or stock data.</p>`}
+const $=s=>document.querySelector(s);
+
+function loginView(){const opt=t=>F.filter(f=>f.t==t).map(f=>`<option value="${f.c}">${f.n}</option>`).join("");
+ return `<div class="card login"><h1>🩸 BloodNet AI</h1><p class="mut">Blood stock decision support for Ranchi. Humans approve every transfer.</p>
+ <button class="pri" onclick="login('admin')">Log in as Admin</button>
+ <div class="row"><select id="hs" style="flex:1">${opt("h")}</select><button class="pri" onclick="login('hospital',$('#hs').value)">Hospital</button></div>
+ <div class="row"><select id="bs" style="flex:1">${opt("b")}</select><button class="pri" onclick="login('bank',$('#bs').value)">Blood bank</button></div>
+ <p class="note">Demo login: pick a role. The real app will use JWT email and password login.</p></div>`}
+
+function dash(){
+ const rows=[];scope().forEach(c=>G.forEach(g=>rows.push({c,g,d:days(c,g)})));rows.sort((a,b)=>a.d-b.d);
+ const crit=rows.filter(r=>r.d<2).length,nr=scope().reduce((a,c)=>a+allNear(c),0),pend=S.tr.filter(t=>t.st=="pending").length;
+ const title=S.u.role=="admin"?"Admin dashboard: all hospitals":S.u.role=="hospital"?"Hospital dashboard":"Blood bank dashboard";
+ return `<h2>${title}</h2><div class="grid">
+ <div class="card kpi"><span class="mut">High / critical shortage risks</span><b style="color:var(--red)">${crit}</b></div>
+ <div class="card kpi"><span class="mut">Units expiring within 3 days</span><b class="warn">${nr}</b></div>
+ <div class="card kpi"><span class="mut">Transfers awaiting approval</span><b>${pend}</b></div>
+ <div class="card kpi"><span class="mut">Units in stock</span><b>${scope().reduce((a,c)=>a+allTot(c),0)}</b></div></div>
+ <div class="card"><h2>Highest shortage risk (days of cover)</h2><div class="scroll"><table><tr><th>Facility</th><th>Group</th><th class="r">Units</th><th class="r">Days of cover</th><th>Risk</th><th>Expected shortage</th></tr>
+ ${rows.slice(0,10).map(r=>`<tr><td>${fac(r.c).n}</td><td>${r.g}</td><td class="r">${tot(r.c,r.g)}</td><td class="r">${r.d.toFixed(1)}</td><td>${badge(risk(r.d))}</td><td>${shortDate(r.d)}</td></tr>`).join("")}</table></div>
+ <p class="note">Risk: Critical under 1 day, High under 2, Medium under 3, Low otherwise. Cover = units on hand divided by average daily demand.</p></div>`}
+
+function mapV(){
+ const W=600,H=400,p=34,x=f=>p+(f.ln-85.26)/.14*(W-2*p),y=f=>H-p-(f.la-23.3)/.14*(H-2*p);
+ const lv=f=>cls(risk(days(f.c,S.g))),col={red:"var(--red)",yel:"var(--yel)",grn:"var(--grn)"};
+ const pts=F.map(f=>{const sel=S.sel==f.c?`stroke-width="4"`:"";return(f.t=="h"?`<circle class="pt" ${sel} cx="${x(f)}" cy="${y(f)}" r="9" fill="${col[lv(f)]}" onclick="set('sel','${f.c}')"><title>${f.n}</title></circle>`:`<rect class="pt" ${sel} x="${x(f)-8}" y="${y(f)-8}" width="16" height="16" fill="${col[lv(f)]}" onclick="set('sel','${f.c}')"><title>${f.n}</title></rect>`)+`<text class="lbl" x="${x(f)+11}" y="${y(f)-9}">${f.c}</text>`}).join("");
+ return `<div class="row"><span class="mut">Blood group</span><select onchange="set('g',this.value)">${G.map(g=>`<option ${g==S.g?"selected":""}>${g}</option>`).join("")}</select></div>
+ <div class="two"><div class="card"><svg viewBox="0 0 ${W} ${H}"><rect x="${p}" y="${p}" width="${W-2*p}" height="${H-2*p}" fill="none" stroke="var(--bd)"/>${pts}</svg>
+ <p class="note">Circle = hospital, square = blood bank. Green = low risk, yellow = medium, red = high or critical for ${S.g}. Click one. The real app will draw this on an OpenStreetMap base.</p></div>
+ <div>${S.sel?detail(S.sel):`<div class="card mut">Click a hospital or blood bank to see its details.</div>`}</div></div>`}
+
+function detail(c){const f=fac(c),d=days(c,S.g),r=risk(d);
+ let h=`<div class="card"><h2>${f.n}</h2><div class="mut">${f.t=="h"?"Hospital":"Blood bank"} · ${S.g}: ${tot(c,S.g)} units · ${d.toFixed(1)} days cover ${badge(r)}</div>
+ <div style="margin:10px 0">${G.map(g=>{const dd=days(c,g),w=Math.min(100,dd/5*100);return`<div class="row" style="margin:3px 0"><span style="width:30px">${g}</span><div class="bar" style="flex:1"><i style="width:${w}%;background:var(--${cls(risk(dd))=="red"?"red":cls(risk(dd))=="yel"?"yel":"grn"})"></i></div><span class="mut" style="width:56px;text-align:right">${tot(c,g)} u</span></div>`}).join("")}</div>
+ <div class="note">${allNear(c)} units expire within 3 days.</div></div>`;
+ if(f.t=="h"&&d<3)h+=matchV(c);return h}
+
+function matchV(c){const h=fac(c),g=S.g,need=Math.max(4,Math.ceil(h.d*GS[gi(g)]*4-tot(c,g)));
+ const m=F.filter(b=>b.t=="b"&&tot(b.c,g)>0).map(b=>{const bt=stock[b.c][g],u=tot(b.c,g),av=bt.reduce((a,x)=>a+x.n*x.left,0)/u,dist=km(h,b);
+  return{b,u,av,dist,s:.5*Math.min(u/20,1)+.3*Math.min(av/30,1)+.2*(1-Math.min(dist/15,1))}}).sort((a,b)=>b.s-a.s).slice(0,3);
+ return `<div class="card"><h2>Best blood banks for ${g} (need about ${need} units)</h2>${m.length?m.map((x,i)=>`<div class="row" style="justify-content:space-between;border-top:1px solid var(--bd);padding-top:8px"><div><b>${i+1}. ${x.b.n}</b><div class="note">${x.u} units · avg ${x.av.toFixed(0)} days left · ${x.dist.toFixed(1)} km · score ${x.s.toFixed(2)}</div></div><button onclick="reqT('${x.b.c}','${c}','${g}',${Math.min(need,x.u)})">Request ${Math.min(need,x.u)}</button></div>`).join(""):`<p class="mut">No blood bank has ${g} in stock.</p>`}
+ <p class="note">Score = 50% stock, 30% remaining shelf life, 20% distance. A request still needs staff approval.</p></div>`}
+
+function reqT(from,to,g,n){S.tr.unshift({id:S.nid++,from,to,g,n,st:"pending",by:S.u.name});addLog(to,`Transfer request: ${n} × ${g} from ${fac(from).n}`);S.msg=`Request #${S.nid-1} created and waiting for staff approval.`;S.tab="tr";render()}
+
+function trV(){return `<h2>Transfer requests</h2>${S.msg?`<p class="warn">${S.msg}</p>`:""}<div class="card scroll"><table><tr><th>#</th><th>From</th><th>To</th><th>Group</th><th class="r">Units</th><th>Requested by</th><th>Status</th><th></th></tr>
+ ${S.tr.map(t=>`<tr><td>${t.id}</td><td>${fac(t.from).n}</td><td>${fac(t.to).n}</td><td>${t.g}</td><td class="r">${t.n}</td><td>${t.by}</td><td>${t.st=="pending"?`<span class="warn">pending</span>`:t.st+(t.dec?` by ${t.dec}`:"")}</td>
+ <td>${t.st=="pending"?(canApprove(t)?`<button class="ok" onclick="decide(${t.id},true)">Approve</button> <button onclick="decide(${t.id},false)">Reject</button>`:`<span class="note">awaiting ${fac(t.from).n} or admin</span>`):""}</td></tr>`).join("")}</table></div>
+ <p class="note">Nothing is ever auto-approved. Only an admin or staff of the sending blood bank can approve.</p>`}
+
+function decide(id,ok){const t=S.tr.find(x=>x.id==id);if(!canApprove(t))return;
+ if(ok){const n=Math.min(t.n,tot(t.from,t.g));if(!n){S.msg="Sender has no stock left for this request.";render();return}
+  let rem=n,lf=0;stock[t.from][t.g].sort((a,b)=>a.left-b.left);const keep=[];
+  stock[t.from][t.g].forEach(b=>{if(rem>0){const q=Math.min(rem,b.n);rem-=q;lf=Math.max(lf,b.left);if(b.n>q)keep.push({...b,n:b.n-q})}else keep.push(b)});
+  stock[t.from][t.g]=keep;stock[t.to][t.g].push({n,comp:"rbc",left:Math.max(lf,1)});t.n=n;t.st="approved";
+  addLog(t.from,`Transfer #${id} approved: ${n} × ${t.g} sent to ${fac(t.to).n}`);addLog(t.to,`Transfer #${id} approved: ${n} × ${t.g} received`)}
+ else{t.st="rejected";addLog(t.to,`Transfer #${id} rejected`)}
+ t.dec=S.u.name;S.msg=`Transfer #${id} ${t.st}.`;render()}
+
+function inv(){const c=S.u.role=="admin"?S.invf:S.u.fid,f=fac(c);
+ const sel=S.u.role=="admin"?`<select onchange="set('invf',this.value)">${F.map(x=>`<option value="${x.c}" ${x.c==c?"selected":""}>${x.n}</option>`).join("")}</select>`:`<b>${f.n}</b>`;
+ const bt=[];G.forEach(g=>stock[c][g].forEach(b=>bt.push({g,...b})));bt.sort((a,b)=>a.left-b.left);
+ return `<div class="row"><h2 style="margin:0">Inventory:</h2>${sel}</div><div class="two"><div>
+ <div class="card scroll"><h2>Units by expiry (soonest first)</h2><table><tr><th>Group</th><th>Component</th><th class="r">Units</th><th class="r">Days left</th><th></th></tr>
+ ${bt.slice(0,14).map(b=>`<tr><td>${b.g}</td><td>${CN[b.comp]}</td><td class="r">${b.n}</td><td class="r">${b.left}</td><td>${b.left<=3?`<span class="bd red">near expiry</span>`:""}</td></tr>`).join("")}</table>
+ <p class="note">Showing 14 of ${bt.length} batches. ${allNear(c)} units expire within 3 days.</p></div>
+ <div class="card"><h2>Inventory change log</h2>${S.log.length?S.log.slice(0,8).map(l=>`<div class="note">${l.t} · ${fac(l.c).n} · ${l.txt} · by ${l.by}</div>`).join(""):`<span class="mut">No changes yet in this session. Every add, transfer and removal is logged.</span>`}</div></div>
+ <div class="card"><h2>Add blood units</h2><div class="row"><select id="ag">${G.map(g=>`<option>${g}</option>`).join("")}</select><select id="ac">${Object.keys(SH).map(k=>`<option value="${k}">${CN[k]}</option>`).join("")}</select></div>
+ <div class="row"><input id="an" type="number" min="1" value="5" style="width:80px"><input id="ad" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+ <button class="pri" onclick="addU('${c}')">Add units</button><p class="note">Expiry date is set from the component shelf life: whole blood 35 days, RBC 42, platelets 5, plasma 365.</p>
+ ${S.msg?`<p class="warn">${S.msg}</p>`:""}</div></div>`}
+
+function addU(c){const g=$("#ag").value,k=$("#ac").value,n=Math.max(1,+$("#an").value|0),col=new Date($("#ad").value);col.setHours(0,0,0,0);
+ const left=SH[k]-Math.round((today-col)/864e5);if(left<=0){S.msg="Those units would already be expired.";render();return}
+ stock[c][g].push({n,comp:k,left});addLog(c,`Added ${n} × ${g} ${CN[k]} (expires in ${left} days)`);S.msg=`Added ${n} units of ${g} ${CN[k]}.`;render()}
+
+function series(g){const r=R(11+gi(g)),base=223*GS[gi(g)],dm=[1.1,1.1,1.05,1.05,1.05,.9,.75],a=[];
+ for(let i=0;i<60;i++){const d=addD(today,i-60),mu=base*dm[(d.getDay()+6)%7];a.push({d,v:Math.max(0,Math.round(mu+(r()+r()+r()-1.5)*2*Math.sqrt(mu)))})}return a}
+function dowMean(a){const s=Array(7).fill(0),n=Array(7).fill(0);a.forEach(x=>{const k=(x.d.getDay()+6)%7;s[k]+=x.v;n[k]++});return s.map((v,i)=>v/Math.max(1,n[i]))}
+function fc(){const a=series(S.g),tr=a.slice(0,46),te=a.slice(46),m=dowMean(tr),bl=tr.slice(-7).reduce((s,x)=>s+x.v,0)/7,wd=d=>(d.getDay()+6)%7;
+ const e1=te.map(x=>x.v-m[wd(x.d)]),e2=te.map(x=>x.v-bl),mae=e=>e.reduce((s,x)=>s+Math.abs(x),0)/e.length,rm=e=>Math.sqrt(e.reduce((s,x)=>s+x*x,0)/e.length);
+ const m2=dowMean(a),bl2=a.slice(-7).reduce((s,x)=>s+x.v,0)/7,H=S.hor,fut=[];for(let i=0;i<H;i++){const d=addD(today,i);fut.push({d,v:m2[wd(d)]})}
+ const W=620,HT=250,p=30,N=60+H,mx=Math.max(1,...a.map(x=>x.v),...fut.map(x=>x.v))*1.15,X=i=>p+i/(N-1)*(W-2*p),Y=v=>HT-p-v/mx*(HT-2*p);
+ const line=(pts,c,d)=>`<polyline fill="none" stroke="${c}" stroke-width="2" ${d?'stroke-dasharray="5 4"':""} points="${pts.map(q=>X(q[0])+","+Y(q[1])).join(" ")}"/>`;
+ const xg=[...te.map((x,i)=>[46+i,m[wd(x.d)]]),...fut.map((x,i)=>[60+i,x.v])],bs=[...te.map((x,i)=>[46+i,bl]),...fut.map((x,i)=>[60+i,bl2])];
+ const tot7=fut.slice(0,7).reduce((s,x)=>s+x.v,0),totH=fut.reduce((s,x)=>s+x.v,0);
+ return `<div class="row"><span class="mut">Blood group</span><select onchange="set('g',this.value)">${G.map(g=>`<option ${g==S.g?"selected":""}>${g}</option>`).join("")}</select>
+ <button class="${H==7?"on":""}" onclick="set('hor',7)">7 days</button><button class="${H==30?"on":""}" onclick="set('hor',30)">30 days</button></div>
+ <div class="card"><h2>Actual vs predicted demand: ${S.g}, all hospitals (units/day)</h2><svg viewBox="0 0 ${W} ${HT}">
+ <rect x="${X(46)}" y="${p}" width="${X(59)-X(46)}" height="${HT-2*p}" fill="var(--bd)" opacity=".5"/><text class="lbl" x="${X(46)+4}" y="${p+11}">test period</text>
+ <line x1="${X(59.5)}" x2="${X(59.5)}" y1="${p}" y2="${HT-p}" stroke="var(--mut)" stroke-dasharray="2 3"/><text class="lbl" x="${X(59.5)+4}" y="${p+11}">forecast</text>
+ ${line(a.map((x,i)=>[i,x.v]),"var(--fg)")}${line(bs,"var(--mut)",1)}${line(xg,"var(--acc)",1)}</svg>
+ <div class="row note"><span>━ actual</span><span style="color:var(--acc)">╍ XGBoost-style forecast</span><span>╍ simple baseline (last 7-day average)</span></div></div>
+ <div class="grid"><div class="card kpi"><span class="mut">Forecast next ${H} days</span><b>${Math.round(totH)} units</b><span class="note">${Math.round(tot7)} in the first 7 days</span></div>
+ <div class="card"><h2>Hold-out test (time-based split)</h2><table><tr><th>Model</th><th class="r">MAE</th><th class="r">RMSE</th></tr><tr><td>XGBoost-style</td><td class="r">${mae(e1).toFixed(2)}</td><td class="r">${rm(e1).toFixed(2)}</td></tr><tr><td>Baseline</td><td class="r">${mae(e2).toFixed(2)}</td><td class="r">${rm(e2).toFixed(2)}</td></tr></table>
+ <p class="note">Trained on the first 46 days, tested on the last 14. Never a random split. In this prototype the forecast is a weekday-pattern stand-in; the real XGBoost model arrives in Phase 4.</p></div></div>`}
+render();
+</script></body></html>
